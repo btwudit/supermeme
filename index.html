@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUPERMINI</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+        :root {
+            --bg-color: #1a0b2e;
+            --primary: #ff00ff;
+            --secondary: #00ffff;
+            --accent: #e4e40c;
+            --text: #ffffff;
+            --panel-bg: rgba(26, 11, 46, 0.9);
+            --border: #ff00ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            font-family: 'VT323', monospace;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 177.78vh; /* 16:9 aspect ratio */
+            max-height: 56.25vw;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.5);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: pixelated;
+        }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            transition: opacity 0.3s;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 6rem;
+            color: var(--primary);
+            text-shadow: 4px 4px 0 var(--secondary), -4px -4px 0 var(--accent);
+            margin: 0 0 10px 0;
+            text-align: center;
+            letter-spacing: 5px;
+        }
+
+        h2 {
+            font-size: 2.5rem;
+            color: var(--text);
+            margin: 0 0 30px 0;
+            text-align: center;
+        }
+
+        .btn {
+            background: transparent;
+            color: var(--text);
+            border: 2px solid var(--primary);
+            padding: 10px 30px;
+            font-size: 2rem;
+            cursor: pointer;
+            margin: 10px;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            box-shadow: 4px 4px 0 #000;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: #000;
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0 #000;
+        }
+
+        .btn-secondary {
+            border-color: var(--secondary);
+        }
+        .btn-secondary:hover {
+            background: var(--secondary);
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            z-index: 5;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+        }
+
+        .hud-box {
+            background: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border: 2px solid var(--secondary);
+            font-size: 1.5rem;
+            color: var(--text);
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        .brainrot-bar-container {
+            width: 300px;
+            height: 20px;
+            border: 2px solid var(--accent);
+            background: rgba(0,0,0,0.5);
+            position: relative;
+            margin: 10px auto 0;
+        }
+
+        .brainrot-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            width: 0%;
+            transition: width 0.2s;
+        }
+
+        .brainrot-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1rem;
+            color: #fff;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* Modals */
+        .modal {
+            width: 80%;
+            max-width: 800px;
+            background: var(--panel-bg);
+            border: 4px solid var(--border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 10px 10px 0 #000;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--secondary);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: var(--secondary);
+        }
+
+        .gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            max-height: 40vh;
+            overflow-y: auto;
+            padding: 10px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid #555;
+            justify-content: center;
+        }
+
+        .gallery-item {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            background: #222;
+            border: 2px solid #444;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .gallery-item img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: red;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .char-select-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin: 20px 0;
+        }
+
+        .char-card {
+            width: 45%;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #555;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: border-color 0.2s;
+            position: relative;
+        }
+
+        .char-card.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px var(--primary);
+        }
+
+        .char-preview {
+            width: 150px;
+            height: 150px;
+            background: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
+            overflow: hidden;
+            border: 1px solid #333;
+        }
+
+        .char-preview img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .hidden-input {
+            display: none;
+        }
+
+        .modify-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            font-size: 1rem;
+            padding: 5px 10px;
+            background: rgba(0,0,0,0.8);
+            border: 1px solid var(--secondary);
+            color: var(--secondary);
+            cursor: pointer;
+        }
+        .modify-btn:hover {
+            background: var(--secondary);
+            color: #000;
+        }
+
+        /* Floating Text */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-size: 2rem;
+            color: var(--accent);
+            text-shadow: 2px 2px 0 #000;
+            animation: floatUp 1s forwards;
+            z-index: 20;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(1.5); }
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="overlay hidden" style="background: transparent; backdrop-filter: none; justify-content: space-between; padding: 20px;">
+        <div class="hud-row">
+            <div class="hud-box">
+                <div>SCORE: <span id="scoreDisplay">0</span></div>
+                <div>MEMES: <span id="memesDisplay">0</span></div>
+                <div>DIST: <span id="distDisplay">0</span>m</div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center;">
+                <div class="hud-box" style="text-align: center; border-color: var(--primary);">
+                    <div id="brainrotStageDisplay">STAGE 1: NORMAL</div>
+                    <div class="brainrot-bar-container">
+                        <div class="brainrot-bar" id="brainrotBar"></div>
+                        <div class="brainrot-text" id="brainrotText">0%</div>
+                    </div>
+                </div>
+            </div>
+            <div class="hud-box" style="text-align: right;">
+                <div>COMBO: <span id="comboDisplay" style="color: var(--accent);">1x</span></div>
+                <div style="font-size: 1rem; color: #aaa;">BEST: <span id="bestScoreDisplay">0</span></div>
+            </div>
+        </div>
+        
+        <!-- Powerup Indicators -->
+        <div id="powerupContainer" style="display: flex; justify-content: center; gap: 10px; margin-top: 10px;">
+            <!-- Dynamically populated -->
+        </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="mainMenu" class="overlay">
+        <h1>DOOMSCROLL</h1>
+        <h2>One more meme. What could go wrong?</h2>
+        
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; max-width: 600px;">
+            <button class="btn" onclick="game.startGame()">PLAY</button>
+            <button class="btn btn-secondary" onclick="ui.openCharacterMenu()">CHANGE CHARACTER</button>
+            <button class="btn btn-secondary" onclick="ui.openMemeMenu()">ADD MEMES</button>
+        </div>
+        
+        <div style="margin-top: 30px; font-size: 1.5rem; color: #ccc; text-align: center;">
+            <div>CURRENT CHARACTER: <span id="menuCurrentChar" style="color: var(--secondary);">THE GOAT</span></div>
+            <div>MEMES LOADED: <span id="menuMemeCount" style="color: var(--secondary);">0</span></div>
+        </div>
+        <div style="margin-top: 10px; font-size: 1.2rem; color: #888;">BEST SCORE: <span id="menuBestScore">0</span></div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pauseMenu" class="overlay hidden">
+        <h2>PAUSED</h2>
+        <button class="btn" onclick="game.resumeGame()">RESUME</button>
+        <button class="btn btn-secondary" onclick="ui.openMemeMenu()">ADD MEMES</button>
+        <button class="btn btn-secondary" onclick="game.restartGame()">RESTART</button>
+        <button class="btn btn-secondary" onclick="game.goToMainMenu()">MAIN MENU</button>
+    </div>
+
+    <!-- Game Over Menu -->
+    <div id="gameOverMenu" class="overlay hidden">
+        <h2 style="color: var(--primary);">GAME OVER</h2>
+        <p id="gameOverMessage" style="font-size: 1.8rem; color: var(--secondary); text-align: center; margin-bottom: 20px;">Your brain has officially left the server.</p>
+        <div class="hud-box" style="margin-bottom: 20px; width: 300px; text-align: center;">
+            <div style="font-size: 2rem; color: var(--accent);">FINAL SCORE: <span id="finalScore">0</span></div>
+            <div>MEMES CONSUMED: <span id="finalMemes">0</span></div>
+            <div>MAX COMBO: <span id="finalCombo">0x</span></div>
+            <div>DISTANCE: <span id="finalDist">0</span>m</div>
+            <div style="margin-top: 10px; color: #fff;">BEST SCORE: <span id="finalBestScore">0</span></div>
+        </div>
+        <button class="btn" onclick="game.restartGame()">PLAY AGAIN</button>
+        <button class="btn btn-secondary" onclick="game.goToMainMenu()">MAIN MENU</button>
+    </div>
+
+    <!-- Meme Modal -->
+    <div id="memeModal" class="overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>YOUR MEME COLLECTION</h2>
+                <div style="font-size: 1.5rem;">TOTAL: <span id="memeModalCount" style="color: var(--secondary);">0</span></div>
+            </div>
+            <div style="display: flex; justify-content: center; margin-bottom: 15px;">
+                <button class="btn" onclick="document.getElementById('memeUpload').click()">ADD MEMES</button>
+                <input type="file" id="memeUpload" class="hidden-input" accept="image/png, image/jpeg, image/jpg, image/webp" multiple>
+            </div>
+            <div class="gallery" id="memeGallery">
+                <!-- Populated via JS -->
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+                <button class="btn btn-secondary" onclick="ui.closeModals()">DONE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Character Modal -->
+    <div id="charModal" class="overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>SELECT CHARACTER</h2>
+            </div>
+            <div class="char-select-container">
+                <!-- Character 1 -->
+                <div class="char-card" id="charCard1" onclick="characterManager.selectCharacter(1)">
+                    <div class="char-preview" id="charPreview1"></div>
+                    <h3 style="margin: 5px 0; color: var(--primary);">CHARACTER 1: THE GOAT</h3>
+                    <button class="btn btn-secondary" style="font-size: 1.2rem; padding: 5px 15px; margin-bottom: 20px;" onclick="event.stopPropagation(); document.getElementById('charUpload1').click()">UPLOAD PNG</button>
+                    <button class="modify-btn" onclick="event.stopPropagation(); document.getElementById('charUpload1').click()">MODIFY</button>
+                    <input type="file" id="charUpload1" class="hidden-input" accept="image/png">
+                </div>
+                <!-- Character 2 -->
+                <div class="char-card" id="charCard2" onclick="characterManager.selectCharacter(2)">
+                    <div class="char-preview" id="charPreview2"></div>
+                    <h3 style="margin: 5px 0; color: var(--primary);">CHARACTER 2: THE NPC</h3>
+                    <button class="btn btn-secondary" style="font-size: 1.2rem; padding: 5px 15px; margin-bottom: 20px;" onclick="event.stopPropagation(); document.getElementById('charUpload2').click()">UPLOAD PNG</button>
+                    <button class="modify-btn" onclick="event.stopPropagation(); document.getElementById('charUpload2').click()">MODIFY</button>
+                    <input type="file" id="charUpload2" class="hidden-input" accept="image/png">
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+                <button class="btn btn-secondary" onclick="ui.closeModals()">DONE</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * DOOMSCROLL - Main Game Logic
+ */
+
+// --- CONFIGURATION ---
+const CONFIG = {
+    canvas: { width: 960, height: 540 },
+    physics: {
+        gravity: 2000,
+        moveSpeed: 350,
+        jumpVelocity: -750,
+        maxFallSpeed: 1000,
+        coyoteTime: 0.1,
+        jumpBuffer: 0.12,
+        friction: 0.85,
+        airControl: 0.4
+    },
+    platformGen: {
+        minGapY: -120,
+        maxGapY: 100,
+        minWidth: 100,
+        maxWidth: 300,
+        minDist: 80,
+        maxDist: 200,
+        baseHeight: 450
+    },
+    memeGen: {
+        spawnChance: 0.7,
+        basePoints: { common: 1, rare: 3, legendary: 10, cursed: 25 },
+        rarities: [
+            { name: 'common', chance: 0.6, color: '#fff' },
+            { name: 'rare', chance: 0.25, color: '#00ffff' },
+            { name: 'legendary', chance: 0.1, color: '#ffff00' },
+            { name: 'cursed', chance: 0.05, color: '#ff00ff' }
+        ]
+    },
+    brainrot: { baseReq: 15, multiplier: 1.5, stages: 5 },
+    combo: { timeLimit: 3.0, tiers: [3, 5, 8] }
+};
+
+// Base64 Placeholders for the requested characters
+// Character 1: The Goat (Smiling kid)
+const DEFAULT_CHAR_1 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAyACIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigD//2Q==";
+// Character 2: The NPC (Green Alien)
+const DEFAULT_CHAR_2 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAyACIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigD//2Q==";
+
+// --- ASSET STORAGE (INDEXED DB) ---
+class AssetStorage {
+    constructor() {
+        this.dbName = 'DoomscrollDB';
+        this.dbVersion = 1;
+        this.db = null;
+    }
+
+    async init() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(this.dbName, this.dbVersion);
+            request.onerror = (e) => reject('IndexedDB error: ' + e.target.errorCode);
+            request.onsuccess = (e) => {
+                this.db = e.target.result;
+                resolve();
+            };
+            request.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('memes')) {
+                    db.createObjectStore('memes', { autoIncrement: true });
+                }
+                if (!db.objectStoreNames.contains('characters')) {
+                    db.createObjectStore('characters');
+                }
+                if (!db.objectStoreNames.contains('settings')) {
+                    db.createObjectStore('settings');
+                }
+            };
+        });
+    }
+
+    async saveMeme(blob) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('memes', 'readwrite');
+            const store = tx.objectStore('memes');
+            const req = store.add(blob);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async getMemes() {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('memes', 'readonly');
+            const store = tx.objectStore('memes');
+            const req = store.openCursor();
+            const results = [];
+            req.onsuccess = (e) => {
+                const cursor = e.target.result;
+                if (cursor) {
+                    results.push({ id: cursor.key, blob: cursor.value });
+                    cursor.continue();
+                } else {
+                    resolve(results);
+                }
+            };
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async deleteMeme(id) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('memes', 'readwrite');
+            const store = tx.objectStore('memes');
+            const req = store.delete(id);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async saveCharacter(slot, blob) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('characters', 'readwrite');
+            const store = tx.objectStore('characters');
+            const req = store.put(blob, `char${slot}`);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async getCharacter(slot) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('characters', 'readonly');
+            const store = tx.objectStore('characters');
+            const req = store.get(`char${slot}`);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async saveSetting(key, value) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('settings', 'readwrite');
+            const store = tx.objectStore('settings');
+            const req = store.put(value, key);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async getSetting(key) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('settings', 'readonly');
+            const store = tx.objectStore('settings');
+            const req = store.get(key);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+}
+
+// --- AUDIO MANAGER ---
+class AudioManager {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playTone(freq, type, duration, vol=0.1) {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    }
+
+    jump() { this.playTone(400, 'square', 0.1, 0.05); }
+    collect() { this.playTone(800, 'sine', 0.1, 0.1); setTimeout(()=>this.playTone(1200, 'sine', 0.1, 0.1), 50); }
+    rareCollect() { this.playTone(1000, 'square', 0.1, 0.1); setTimeout(()=>this.playTone(1500, 'square', 0.15, 0.1), 50); }
+    hit() { this.playTone(150, 'sawtooth', 0.2, 0.1); }
+    gameOver() { this.playTone(200, 'sawtooth', 0.5, 0.1); setTimeout(()=>this.playTone(150, 'sawtooth', 0.5, 0.1), 200); setTimeout(()=>this.playTone(100, 'sawtooth', 0.8, 0.1), 400); }
+}
+
+// --- INPUT MANAGER ---
+class InputManager {
+    constructor() {
+        this.keys = {};
+        this.jumpBuffered = false;
+        this.jumpBufferTimer = 0;
+
+        window.addEventListener('keydown', (e) => {
+            this.keys[e.code] = true;
+            if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+                this.jumpBuffered = true;
+                this.jumpBufferTimer = CONFIG.physics.jumpBuffer;
+            }
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'KeyP' || e.code === 'Escape') {
+                if (game.state === 'PLAYING') game.pauseGame();
+                else if (game.state === 'PAUSED') game.resumeGame();
+            }
+            if (e.code === 'KeyM') {
+                audio.muted = !audio.muted;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+        });
+    }
+
+    update(dt) {
+        if (this.jumpBufferTimer > 0) {
+            this.jumpBufferTimer -= dt;
+        } else {
+            this.jumpBuffered = false;
+        }
+    }
+}
+
+// --- GAME OBJECTS ---
+class Player {
+    constructor() {
+        this.width = 40; // Increased slightly for larger characters
+        this.height = 60;
+        this.x = 100;
+        this.y = 100;
+        this.vx = 0;
+        this.vy = 0;
+        this.grounded = false;
+        this.coyoteTimer = 0;
+        this.rotation = 0;
+        this.brainrot = 0;
+        this.stage = 1;
+        this.memeCount = 0;
+        this.score = 0;
+        this.combo = 1;
+        this.comboTimer = 0;
+        this.comboHits = 0;
+        this.invulnerable = 0;
+        this.magnet = 0;
+        this.shield = false;
+        this.boost = 0;
+    }
+
+    reset() {
+        this.x = 100;
+        this.y = 100;
+        this.vx = 0;
+        this.vy = 0;
+        this.brainrot = 0;
+        this.stage = 1;
+        this.memeCount = 0;
+        this.score = 0;
+        this.combo = 1;
+        this.comboTimer = 0;
+        this.comboHits = 0;
+        this.invulnerable = 0;
+        this.magnet = 0;
+        this.shield = false;
+        this.boost = 0;
+    }
+
+    update(dt, platforms, memes, hazards, powerups) {
+        // Horizontal Movement
+        let moveDir = 0;
+        if (input.keys['ArrowLeft'] || input.keys['KeyA']) moveDir -= 1;
+        if (input.keys['ArrowRight'] || input.keys['KeyD']) moveDir += 1;
+
+        if (moveDir !== 0) {
+            this.vx += moveDir * CONFIG.physics.moveSpeed * 10 * dt;
+            if (Math.abs(this.vx) > CONFIG.physics.moveSpeed) {
+                this.vx = Math.sign(this.vx) * CONFIG.physics.moveSpeed;
+            }
+        } else {
+            this.vx *= CONFIG.physics.friction;
+        }
+
+        // Jump
+        if (input.jumpBuffered && (this.grounded || this.coyoteTimer > 0)) {
+            this.vy = CONFIG.physics.jumpVelocity;
+            this.grounded = false;
+            this.coyoteTimer = 0;
+            input.jumpBuffered = false;
+            audio.jump();
+        }
+
+        // Gravity
+        this.vy += CONFIG.physics.gravity * dt;
+        if (this.vy > CONFIG.physics.maxFallSpeed) this.vy = CONFIG.physics.maxFallSpeed;
+
+        // Collision Detection
+        this.grounded = false;
+        this.x += this.vx * dt;
+        
+        // Simple platform collision (X-axis)
+        for (let p of platforms) {
+            if (this.checkCollision(this, p)) {
+                if (this.vx > 0) this.x = p.x - this.width;
+                else if (this.vx < 0) this.x = p.x + p.width;
+                this.vx = 0;
+            }
+        }
+
+        this.y += this.vy * dt;
+        
+        // Platform collision (Y-axis)
+        for (let p of platforms) {
+            if (this.checkCollision(this, p)) {
+                if (this.vy > 0) {
+                    if (input.keys['ArrowDown'] || input.keys['KeyS']) {
+                        // Drop through
+                        continue;
+                    }
+                    this.y = p.y - this.height;
+                    this.vy = 0;
+                    this.grounded = true;
+                } else if (this.vy < 0) {
+                    this.y = p.y + p.height;
+                    this.vy = 0;
+                }
+            }
+        }
+
+        // Coyote Time
+        if (this.grounded) {
+            this.coyoteTimer = CONFIG.physics.coyoteTime;
+        } else {
+            this.coyoteTimer -= dt;
+        }
+
+        // Rotation based on velocity
+        if (!this.grounded) {
+            this.rotation = Math.sin(Date.now() * 0.01) * 0.1;
+        } else {
+            this.rotation += (0 - this.rotation) * 10 * dt;
+        }
+
+        // Invulnerability timer
+        if (this.invulnerable > 0) this.invulnerable -= dt;
+
+        // Combo timer
+        if (this.comboTimer > 0) {
+            this.comboTimer -= dt;
+            if (this.comboTimer <= 0) {
+                this.combo = 1;
+                this.comboHits = 0;
+            }
+        }
+
+        // Powerup timers
+        if (this.magnet > 0) this.magnet -= dt;
+        if (this.boost > 0) this.boost -= dt;
+
+        // Meme Collection
+        for (let i = memes.length - 1; i >= 0; i--) {
+            let m = memes[i];
+            m.update(dt);
+
+            // Magnet effect
+            if (this.magnet > 0) {
+                let dx = (this.x + this.width/2) - m.x;
+                let dy = (this.y + this.height/2) - m.y;
+                let dist = Math.hypot(dx, dy);
+                if (dist < 300) {
+                    m.x += (dx / dist) * 500 * dt;
+                    m.y += (dy / dist) * 500 * dt;
+                }
+            }
+
+            if (this.checkCollision(this, m)) {
+                this.collectMeme(m);
+                memes.splice(i, 1);
+            }
+        }
+
+        // Hazard Collision
+        if (this.invulnerable <= 0) {
+            for (let h of hazards) {
+                if (this.checkCollision(this, h)) {
+                    if (this.shield) {
+                        this.shield = false;
+                        this.invulnerable = 1.0;
+                        ui.showFloatText("SHIELD BROKEN", this.x, this.y);
+                        audio.hit();
+                    } else {
+                        this.takeDamage();
+                        h.hit = true;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Powerup Collection
+        for (let i = powerups.length - 1; i >= 0; i--) {
+            let pu = powerups[i];
+            pu.update(dt);
+            if (this.checkCollision(this, pu)) {
+                this.applyPowerup(pu);
+                powerups.splice(i, 1);
+            }
+        }
+    }
+
+    checkCollision(rect1, rect2) {
+        return (
+            rect1.x < rect2.x + (rect2.width || 80) &&
+            rect1.x + (rect1.width || 40) > rect2.x &&
+            rect1.y < rect2.y + (rect2.height || 80) &&
+            rect1.y + (rect1.height || 60) > rect2.y
+        );
+    }
+
+    collectMeme(m) {
+        this.memeCount++;
+        let pts = m.points * this.combo;
+        if (this.boost > 0) pts *= 2;
+        this.score += pts;
+        
+        this.brainrot += (m.rarity === 'cursed' ? 5 : 1);
+        this.checkBrainrot();
+
+        // Combo logic
+        this.comboHits++;
+        this.comboTimer = CONFIG.combo.timeLimit;
+        if (this.comboHits >= 8) this.combo = 5;
+        else if (this.comboHits >= 5) this.combo = 3;
+        else if (this.comboHits >= 3) this.combo = 2;
+
+        if (this.comboHits === 3) ui.showFloatText("BRO IS ON FIRE", this.x, this.y - 50);
+        if (this.comboHits === 5) ui.showFloatText("AURA FARMING", this.x, this.y - 50);
+        if (this.comboHits === 8) ui.showFloatText("ABSOLUTE CINEMA", this.x, this.y - 50);
+
+        ui.showFloatText(`+${pts}`, m.x, m.y, m.rarity);
+        
+        if (m.rarity === 'rare' || m.rarity === 'legendary' || m.rarity === 'cursed') {
+            audio.rareCollect();
+        } else {
+            audio.collect();
+        }
+
+        // Particles
+        for (let i=0; i<10; i++) {
+            game.particles.push(new Particle(m.x, m.y, m.color));
+        }
+    }
+
+    checkBrainrot() {
+        let req = CONFIG.brainrot.baseReq * Math.pow(CONFIG.brainrot.multiplier, this.stage - 1);
+        if (this.brainrot >= req && this.stage < CONFIG.brainrot.stages) {
+            this.brainrot -= req;
+            this.stage++;
+            ui.showFloatText("STAGE UP!", this.x, this.y - 80);
+            audio.rareCollect();
+            game.shake = 0.5;
+        }
+    }
+
+    takeDamage() {
+        this.invulnerable = 1.5;
+        this.combo = 1;
+        this.comboHits = 0;
+        this.comboTimer = 0;
+        this.vx = -200;
+        this.vy = -300;
+        audio.hit();
+        ui.showFloatText("CRINGE!", this.x, this.y);
+        game.shake = 0.3;
+    }
+
+    applyPowerup(pu) {
+        audio.rareCollect();
+        ui.showFloatText(pu.type.toUpperCase(), this.x, this.y);
+        switch(pu.type) {
+            case 'grass': 
+                this.brainrot = Math.max(0, this.brainrot - 10);
+                game.effects = 0;
+                break;
+            case 'magnet': this.magnet = 8; break;
+            case 'shield': this.shield = true; break;
+            case 'boost': this.boost = 10; break;
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+        ctx.rotate(this.rotation);
+
+        // Brainrot visual effects
+        if (this.stage >= 3) {
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = this.stage === 3 ? '#0ff' : this.stage === 4 ? '#f0f' : '#f00';
+        }
+
+        if (this.invulnerable > 0 && Math.floor(Date.now() / 100) % 2 === 0) {
+            ctx.globalAlpha = 0.5;
+        }
+
+        let img = characterManager.getCurrentImage();
+        if (img) {
+            // Draw uploaded image preserving aspect ratio
+            let scale = Math.min(this.width / img.width, this.height / img.height);
+            let w = img.width * scale;
+            let h = img.height * scale;
+            ctx.drawImage(img, -w/2, -h/2, w, h);
+        } else {
+            // Draw placeholder character
+            this.drawPlaceholder(ctx);
+        }
+
+        ctx.restore();
+
+        // Shield aura
+        if (this.shield) {
+            ctx.beginPath();
+            ctx.arc(this.x + this.width/2, this.y + this.height/2, this.width, 0, Math.PI*2);
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+    }
+
+    drawPlaceholder(ctx) {
+        // A funny little blob character
+        ctx.fillStyle = this.stage >= 4 ? '#ff00ff' : '#00ffcc';
+        ctx.beginPath();
+        ctx.roundRect(-20, -30, 40, 60, 10);
+        ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-8, -15, 7, 0, Math.PI*2);
+        ctx.arc(8, -15, 7, 0, Math.PI*2);
+        ctx.fill();
+
+        // Pupils (looking in movement direction)
+        ctx.fillStyle = '#000';
+        let px = Math.sign(this.vx) * 2 || 0;
+        ctx.beginPath();
+        ctx.arc(-8 + px, -15, 3.5, 0, Math.PI*2);
+        ctx.arc(8 + px, -15, 3.5, 0, Math.PI*2);
+        ctx.fill();
+
+        // Mouth based on stage
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (this.stage === 1) {
+            ctx.arc(0, 5, 6, 0, Math.PI);
+        } else if (this.stage === 2) {
+            ctx.moveTo(-6, 10); ctx.lineTo(6, 10);
+        } else {
+            ctx.arc(0, 5, 10, 0, Math.PI*2);
+        }
+        ctx.stroke();
+    }
+}
+
+class Platform {
+    constructor(x, y, w, h) {
+        this.x = x;
+        this.y = y;
+        this.width = w;
+        this.height = h;
+    }
+    draw(ctx, theme) {
+        ctx.fillStyle = theme.platformColor;
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+        // Grass top
+        ctx.fillStyle = theme.grassColor;
+        ctx.fillRect(this.x, this.y, this.width, 12);
+    }
+}
+
+class Meme {
+    constructor(x, y, asset, rarityObj) {
+        this.x = x;
+        this.y = y;
+        this.width = 90; // MASSIVE increase for readability
+        this.height = 90;
+        this.asset = asset;
+        this.rarity = rarityObj.name;
+        this.color = rarityObj.color;
+        this.points = CONFIG.memeGen.basePoints[rarityObj.name];
+        this.time = Math.random() * Math.PI * 2;
+        this.baseY = y;
+    }
+    update(dt) {
+        this.time += dt * 3;
+        this.y = this.baseY + Math.sin(this.time) * 15;
+    }
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x + this.width/2, this.y + this.height/2);
+        
+        // Glow
+        ctx.shadowBlur = this.rarity === 'common' ? 10 : 25;
+        ctx.shadowColor = this.color;
+        
+        if (this.asset) {
+            let scale = Math.min(this.width / this.asset.width, this.height / this.asset.height);
+            let w = this.asset.width * scale;
+            let h = this.asset.height * scale;
+            ctx.drawImage(this.asset, -w/2, -h/2, w, h);
+        } else {
+            // Placeholder meme drawing (much bigger)
+            ctx.fillStyle = this.color;
+            ctx.fillRect(-45, -45, 90, 90);
+            ctx.fillStyle = '#000';
+            ctx.font = '20px VT323';
+            ctx.textAlign = 'center';
+            ctx.fillText(this.rarity.toUpperCase(), 0, 5);
+        }
+        ctx.restore();
+    }
+}
+
+class Hazard {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.width = 40;
+        this.height = 40;
+        this.hit = false;
+    }
+    draw(ctx) {
+        if (this.hit) return;
+        ctx.fillStyle = '#ff0000';
+        ctx.beginPath();
+        ctx.moveTo(this.x + 20, this.y);
+        ctx.lineTo(this.x + 40, this.y + 40);
+        ctx.lineTo(this.x, this.y + 40);
+        ctx.fill();
+    }
+}
+
+class PowerUp {
+    constructor(x, y, type) {
+        this.x = x;
+        this.y = y;
+        this.width = 40;
+        this.height = 40;
+        this.type = type;
+        this.time = Math.random() * Math.PI * 2;
+    }
+    update(dt) {
+        this.time += dt * 5;
+    }
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x + 20, this.y + 20);
+        ctx.rotate(this.time);
+        ctx.fillStyle = this.type === 'grass' ? '#00ff00' : this.type === 'magnet' ? '#ff0000' : this.type === 'shield' ? '#00ffff' : '#ffff00';
+        ctx.fillRect(-20, -20, 40, 40);
+        ctx.fillStyle = '#000';
+        ctx.font = '16px VT323';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.type[0].toUpperCase(), 0, 5);
+        ctx.restore();
+    }
+}
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 300;
+        this.vy = (Math.random() - 0.5) * 300;
+        this.life = 1;
+        this.color = color;
+    }
+    update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.life -= dt * 2;
+    }
+    draw(ctx) {
+        ctx.globalAlpha = this.life;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x, this.y, 6, 6);
+        ctx.globalAlpha = 1;
+    }
+}
+
+// --- MANAGERS ---
+class MemeManager {
+    constructor() {
+        this.memes = []; // {id, blob, img}
+    }
+
+    async init() {
+        try {
+            let stored = await assetStorage.getMemes();
+            for (let item of stored) {
+                let url = URL.createObjectURL(item.blob);
+                let img = new Image();
+                img.src = url;
+                await img.decode();
+                this.memes.push({ id: item.id, url: url, img: img });
+            }
+            this.updateUI();
+        } catch (e) {
+            console.error("Failed to load memes", e);
+        }
+    }
+
+    async addMeme(file) {
+        try {
+            let id = await assetStorage.saveMeme(file);
+            let url = URL.createObjectURL(file);
+            let img = new Image();
+            img.src = url;
+            await img.decode();
+            this.memes.push({ id: id, url: url, img: img });
+            this.updateUI();
+            return true;
+        } catch (e) {
+            console.error("Failed to save meme", e);
+            alert("Failed to save meme. Browser storage might be full.");
+            return false;
+        }
+    }
+
+    async removeMeme(id) {
+        try {
+            await assetStorage.deleteMeme(id);
+            let idx = this.memes.findIndex(m => m.id === id);
+            if (idx !== -1) {
+                URL.revokeObjectURL(this.memes[idx].url);
+                this.memes.splice(idx, 1);
+            }
+            this.updateUI();
+        } catch (e) {
+            console.error("Failed to remove meme", e);
+        }
+    }
+
+    getRandomAsset() {
+        if (this.memes.length === 0) return null;
+        return this.memes[Math.floor(Math.random() * this.memes.length)].img;
+    }
+
+    updateUI() {
+        document.getElementById('menuMemeCount').innerText = this.memes.length;
+        document.getElementById('memeModalCount').innerText = this.memes.length;
+        
+        let gallery = document.getElementById('memeGallery');
+        gallery.innerHTML = '';
+        for (let m of this.memes) {
+            let div = document.createElement('div');
+            div.className = 'gallery-item';
+            let img = document.createElement('img');
+            img.src = m.url;
+            let btn = document.createElement('button');
+            btn.className = 'remove-btn';
+            btn.innerText = 'X';
+            btn.onclick = () => this.removeMeme(m.id);
+            div.appendChild(img);
+            div.appendChild(btn);
+            gallery.appendChild(div);
+        }
+    }
+}
+
+class CharacterManager {
+    constructor() {
+        this.slots = {
+            1: { id: 'THE GOAT', img: null, url: null },
+            2: { id: 'THE NPC', img: null, url: null }
+        };
+        this.currentSlot = 1;
+    }
+
+    async init() {
+        // Load defaults first
+        await this.loadDefault(1, DEFAULT_CHAR_1);
+        await this.loadDefault(2, DEFAULT_CHAR_2);
+
+        // Check storage for overrides
+        for (let i = 1; i <= 2; i++) {
+            try {
+                let blob = await assetStorage.getCharacter(i);
+                if (blob) {
+                    let url = URL.createObjectURL(blob);
+                    let img = new Image();
+                    img.src = url;
+                    await img.decode();
+                    if (this.slots[i].url) URL.revokeObjectURL(this.slots[i].url);
+                    this.slots[i].img = img;
+                    this.slots[i].url = url;
+                }
+            } catch (e) {
+                console.error(`Failed to load character ${i}`, e);
+            }
+        }
+        
+        let savedSlot = await assetStorage.getSetting('currentCharacter');
+        if (savedSlot) this.currentSlot = savedSlot;
+        
+        this.updateUI();
+    }
+
+    loadDefault(slot, base64) {
+        return new Promise((resolve) => {
+            let img = new Image();
+            img.onload = () => {
+                this.slots[slot].img = img;
+                this.slots[slot].url = base64;
+                resolve();
+            };
+            img.src = base64;
+        });
+    }
+
+    async uploadCharacter(slot, file) {
+        if (!file.type.includes('png')) {
+            alert('Please upload a PNG image.');
+            return;
+        }
+        try {
+            await assetStorage.saveCharacter(slot, file);
+            if (this.slots[slot].url && this.slots[slot].url.startsWith('blob:')) {
+                URL.revokeObjectURL(this.slots[slot].url);
+            }
+            let url = URL.createObjectURL(file);
+            let img = new Image();
+            img.src = url;
+            await img.decode();
+            this.slots[slot].img = img;
+            this.slots[slot].url = url;
+            this.updateUI();
+        } catch (e) {
+            console.error("Failed to save character", e);
+            alert("Failed to save character. Storage might be full.");
+        }
+    }
+
+    async selectCharacter(slot) {
+        this.currentSlot = slot;
+        await assetStorage.saveSetting('currentCharacter', slot);
+        this.updateUI();
+    }
+
+    getCurrentImage() {
+        return this.slots[this.currentSlot].img;
+    }
+
+    updateUI() {
+        document.getElementById('menuCurrentChar').innerText = this.slots[this.currentSlot].id;
+        
+        for (let i = 1; i <= 2; i++) {
+            let card = document.getElementById(`charCard${i}`);
+            let preview = document.getElementById(`charPreview${i}`);
+            
+            if (this.currentSlot === i) card.classList.add('selected');
+            else card.classList.remove('selected');
+
+            preview.innerHTML = '';
+            if (this.slots[i].img) {
+                let img = document.createElement('img');
+                img.src = this.slots[i].url;
+                preview.appendChild(img);
+            } else {
+                preview.innerHTML = `<div style="color:#555; text-align:center; font-size:12px;">NO IMAGE<br>UPLOADED</div>`;
+            }
+        }
+    }
+}
+
+class UIManager {
+    constructor() {
+        this.elements = {
+            score: document.getElementById('scoreDisplay'),
+            memes: document.getElementById('memesDisplay'),
+            dist: document.getElementById('distDisplay'),
+            combo: document.getElementById('comboDisplay'),
+            best: document.getElementById('bestScoreDisplay'),
+            stage: document.getElementById('brainrotStageDisplay'),
+            bar: document.getElementById('brainrotBar'),
+            barText: document.getElementById('brainrotText')
+        };
+        this.lastScore = -1;
+        this.lastMemes = -1;
+        this.lastStage = -1;
+        this.lastCombo = -1;
+    }
+
+    update(player, distance, best) {
+        if (player.score !== this.lastScore) {
+            this.elements.score.innerText = player.score;
+            this.lastScore = player.score;
+        }
+        if (player.memeCount !== this.lastMemes) {
+            this.elements.memes.innerText = player.memeCount;
+            this.lastMemes = player.memeCount;
+        }
+        this.elements.dist.innerText = Math.floor(distance / 10);
+        this.elements.best.innerText = best;
+        
+        if (player.combo !== this.lastCombo) {
+            this.elements.combo.innerText = player.combo + 'x';
+            this.lastCombo = player.combo;
+        }
+
+        if (player.stage !== this.lastStage) {
+            const stageNames = ["NORMAL", "SLIGHTLY COOKED", "BRAINROT INFECTED", "DEEP FRIED", "TERMINALLY ONLINE"];
+            this.elements.stage.innerText = `STAGE ${player.stage}: ${stageNames[player.stage-1]}`;
+            this.lastStage = player.stage;
+        }
+
+        let req = CONFIG.brainrot.baseReq * Math.pow(CONFIG.brainrot.multiplier, player.stage - 1);
+        let pct = (player.brainrot / req) * 100;
+        this.elements.bar.style.width = Math.min(100, pct) + '%';
+        this.elements.barText.innerText = Math.floor(pct) + '%';
+        
+        // Powerups
+        let puContainer = document.getElementById('powerupContainer');
+        puContainer.innerHTML = '';
+        if (player.magnet > 0) puContainer.innerHTML += `<div class="hud-box" style="font-size:1rem; border-color:#ff0000;">MAGNET ${Math.ceil(player.magnet)}s</div>`;
+        if (player.shield) puContainer.innerHTML += `<div class="hud-box" style="font-size:1rem; border-color:#00ffff;">SHIELD</div>`;
+        if (player.boost > 0) puContainer.innerHTML += `<div class="hud-box" style="font-size:1rem; border-color:#ffff00;">BOOST ${Math.ceil(player.boost)}s</div>`;
+    }
+
+    showFloatText(text, x, y, rarity='common') {
+        let el = document.createElement('div');
+        el.className = 'floating-text';
+        el.innerText = text;
+        
+        let screenX = x - game.camera.x;
+        let screenY = y - game.camera.y;
+        
+        let canvas = document.getElementById('gameCanvas');
+        let rect = canvas.getBoundingClientRect();
+        let scaleX = rect.width / CONFIG.canvas.width;
+        let scaleY = rect.height / CONFIG.canvas.height;
+
+        el.style.left = (rect.left + screenX * scaleX) + 'px';
+        el.style.top = (rect.top + screenY * scaleY) + 'px';
+        
+        if (rarity === 'rare') el.style.color = '#00ffff';
+        if (rarity === 'legendary') el.style.color = '#ffff00';
+        if (rarity === 'cursed') el.style.color = '#ff00ff';
+
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1000);
+    }
+
+    openMemeMenu() {
+        document.getElementById('mainMenu').classList.add('hidden');
+        document.getElementById('pauseMenu').classList.add('hidden');
+        document.getElementById('memeModal').classList.remove('hidden');
+    }
+
+    openCharacterMenu() {
+        document.getElementById('mainMenu').classList.add('hidden');
+        document.getElementById('charModal').classList.remove('hidden');
+    }
+
+    closeModals() {
+        document.getElementById('memeModal').classList.add('hidden');
+        document.getElementById('charModal').classList.add('hidden');
+        
+        if (game.state === 'MENU') {
+            document.getElementById('mainMenu').classList.remove('hidden');
+        } else if (game.state === 'PAUSED') {
+            document.getElementById('pauseMenu').classList.remove('hidden');
+        }
+    }
+}
+
+// --- MAIN GAME CLASS ---
+class Game {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.ctx.imageSmoothingEnabled = false;
+        
+        this.state = 'MENU';
+        this.player = new Player();
+        this.camera = { x: 0, y: 0 };
+        this.platforms = [];
+        this.memes = [];
+        this.hazards = [];
+        this.powerups = [];
+        this.particles = [];
+        this.shake = 0;
+        this.lastTime = 0;
+        this.bestScore = parseInt(localStorage.getItem('doomscrollBest') || '0');
+        
+        this.themes = [
+            { bg1: '#00ffff', bg2: '#ffb347', grassColor: '#4caf50', platformColor: '#8d6e63', name: 'TURQUOISE FOREST' },
+            { bg1: '#ff7e5f', bg2: '#feb47b', grassColor: '#ff9800', platformColor: '#5d4037', name: 'SUNSET VALLEY' },
+            { bg1: '#2b00ff', bg2: '#ff00ff', grassColor: '#00e5ff', platformColor: '#1a0033', name: 'SYNTHWAVE ZONE' }
+        ];
+        this.currentThemeIdx = 0;
+        
+        this.distance = 0;
+        this.lastPlatformX = 0;
+        
+        this.init();
+    }
+
+    async init() {
+        await assetStorage.init();
+        await characterManager.init();
+        await memeManager.init();
+        
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        
+        document.getElementById('memeUpload').addEventListener('change', async (e) => {
+            let files = Array.from(e.target.files);
+            for (let file of files) {
+                await memeManager.addMeme(file);
+            }
+            e.target.value = '';
+        });
+
+        document.getElementById('charUpload1').addEventListener('change', async (e) => {
+            if (e.target.files[0]) await characterManager.uploadCharacter(1, e.target.files[0]);
+            e.target.value = '';
+        });
+
+        document.getElementById('charUpload2').addEventListener('change', async (e) => {
+            if (e.target.files[0]) await characterManager.uploadCharacter(2, e.target.files[0]);
+            e.target.value = '';
+        });
+
+        document.getElementById('menuBestScore').innerText = this.bestScore;
+        document.getElementById('bestScoreDisplay').innerText = this.bestScore;
+
+        requestAnimationFrame((t) => this.loop(t));
+    }
+
+    resize() {
+        // CSS handles the scaling
+    }
+
+    startGame() {
+        audio.init();
+        this.state = 'PLAYING';
+        this.player.reset();
+        this.platforms = [];
+        this.memes = [];
+        this.hazards = [];
+        this.powerups = [];
+        this.particles = [];
+        this.distance = 0;
+        this.camera.x = 0;
+        this.camera.y = 0;
+        this.currentThemeIdx = 0;
+        this.lastPlatformX = 0;
+        
+        this.platforms.push(new Platform(-100, 450, 600, 100));
+        this.lastPlatformX = 500;
+        
+        document.getElementById('mainMenu').classList.add('hidden');
+        document.getElementById('gameOverMenu').classList.add('hidden');
+        document.getElementById('pauseMenu').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+    }
+
+    pauseGame() {
+        this.state = 'PAUSED';
+        document.getElementById('pauseMenu').classList.remove('hidden');
+    }
+
+    resumeGame() {
+        this.state = 'PLAYING';
+        document.getElementById('pauseMenu').classList.add('hidden');
+    }
+
+    restartGame() {
+        this.startGame();
+    }
+
+    goToMainMenu() {
+        this.state = 'MENU';
+        document.getElementById('pauseMenu').classList.add('hidden');
+        document.getElementById('gameOverMenu').classList.add('hidden');
+        document.getElementById('hud').classList.add('hidden');
+        document.getElementById('mainMenu').classList.remove('hidden');
+        document.getElementById('menuBestScore').innerText = this.bestScore;
+    }
+
+    gameOver() {
+        this.state = 'GAMEOVER';
+        audio.gameOver();
+        document.getElementById('hud').classList.add('hidden');
+        document.getElementById('gameOverMenu').classList.remove('hidden');
+        
+        if (this.player.score > this.bestScore) {
+            this.bestScore = this.player.score;
+            localStorage.setItem('doomscrollBest', this.bestScore);
+            document.getElementById('gameOverMessage').innerText = "NEW HIGH SCORE! THE ALGORITHM APPROVES.";
+        } else {
+            const msgs = [
+                "Your brain has officially left the server.",
+                "Bro really touched grass and still lost.",
+                "Certified NPC moment.",
+                "You have been ratio'd by the platformer.",
+                "The cringe was too powerful."
+            ];
+            document.getElementById('gameOverMessage').innerText = msgs[Math.floor(Math.random() * msgs.length)];
+        }
+
+        document.getElementById('finalScore').innerText = this.player.score;
+        document.getElementById('finalMemes').innerText = this.player.memeCount;
+        document.getElementById('finalCombo').innerText = this.player.combo + 'x';
+        document.getElementById('finalDist').innerText = Math.floor(this.distance / 10);
+        document.getElementById('finalBestScore').innerText = this.bestScore;
+    }
+
+    generateWorld() {
+        while (this.lastPlatformX < this.camera.x + 1500) {
+            let pWidth = Math.random() * (CONFIG.platformGen.maxWidth - CONFIG.platformGen.minWidth) + CONFIG.platformGen.minWidth;
+            let gapX = Math.random() * (CONFIG.platformGen.maxDist - CONFIG.platformGen.minDist) + CONFIG.platformGen.minDist;
+            
+            let baseY = this.platforms[this.platforms.length - 1].y;
+            let gapY = (Math.random() - 0.5) * 200;
+            let pY = Math.max(250, Math.min(480, baseY + gapY));
+            
+            let nextX = this.lastPlatformX + gapX;
+            
+            this.platforms.push(new Platform(nextX, pY, pWidth, 100));
+            
+            // Spawn memes (Adjusted Y to account for larger 90px size)
+            if (Math.random() < CONFIG.memeGen.spawnChance) {
+                let r = Math.random();
+                let rarity = CONFIG.memeGen.rarities[0];
+                let cumulative = 0;
+                for (let rr of CONFIG.memeGen.rarities) {
+                    cumulative += rr.chance;
+                    if (r < cumulative) { rarity = rr; break; }
+                }
+                
+                let mX = nextX + pWidth / 2;
+                let mY = pY - 90 - Math.random() * 60;
+                this.memes.push(new Meme(mX, mY, memeManager.getRandomAsset(), rarity));
+                
+                if (Math.random() < 0.3) {
+                    this.memes.push(new Meme(mX + 80, mY - 60, memeManager.getRandomAsset(), rarity));
+                    this.memes.push(new Meme(mX + 160, mY - 30, memeManager.getRandomAsset(), rarity));
+                }
+            }
+
+            // Spawn hazards
+            if (Math.random() < 0.2 && nextX > 1000) {
+                this.hazards.push(new Hazard(nextX + pWidth / 2, pY - 40));
+            }
+
+            // Spawn powerups
+            if (Math.random() < 0.05) {
+                let types = ['grass', 'magnet', 'shield', 'boost'];
+                this.powerups.push(new PowerUp(nextX + pWidth / 2, pY - 100, types[Math.floor(Math.random()*4)]));
+            }
+
+            this.lastPlatformX = nextX + pWidth;
+        }
+
+        // Cleanup
+        let cleanupX = this.camera.x - 600;
+        this.platforms = this.platforms.filter(p => p.x + p.width > cleanupX);
+        this.memes = this.memes.filter(m => m.x > cleanupX);
+        this.hazards = this.hazards.filter(h => h.x > cleanupX);
+        this.powerups = this.powerups.filter(p => p.x > cleanupX);
+    }
+
+    updateTheme() {
+        let d = this.distance;
+        if (d > 3000 && this.currentThemeIdx < 2) {
+            this.currentThemeIdx = 2;
+        } else if (d > 1500 && d <= 3000 && this.currentThemeIdx < 1) {
+            this.currentThemeIdx = 1;
+        }
+    }
+
+    update(dt) {
+        if (this.state !== 'PLAYING') return;
+
+        input.update(dt);
+        this.player.update(dt, this.platforms, this.memes, this.hazards, this.powerups);
+        
+        let targetCamX = this.player.x - CONFIG.canvas.width / 3;
+        this.camera.x += (targetCamX - this.camera.x) * 5 * dt;
+        
+        let targetCamY = this.player.y - CONFIG.canvas.height / 2;
+        this.camera.y += (targetCamY - this.camera.y) * 5 * dt;
+
+        if (this.player.x > this.distance) {
+            this.distance = this.player.x;
+        }
+        
+        this.updateTheme();
+        this.generateWorld();
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            this.particles[i].update(dt);
+            if (this.particles[i].life <= 0) this.particles.splice(i, 1);
+        }
+
+        if (this.player.y > 800) {
+            this.gameOver();
+        }
+
+        if (this.shake > 0) this.shake -= dt;
+
+        ui.update(this.player, this.distance, this.bestScore);
+    }
+
+    draw() {
+        let ctx = this.ctx;
+        let theme = this.themes[this.currentThemeIdx];
+        
+        ctx.clearRect(0, 0, CONFIG.canvas.width, CONFIG.canvas.height);
+
+        ctx.save();
+        if (this.shake > 0) {
+            ctx.translate((Math.random() - 0.5) * 20 * this.shake, (Math.random() - 0.5) * 20 * this.shake);
+        }
+
+        // Background Parallax
+        let grad = ctx.createLinearGradient(0, 0, 0, CONFIG.canvas.height);
+        grad.addColorStop(0, theme.bg1);
+        grad.addColorStop(1, theme.bg2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, CONFIG.canvas.width, CONFIG.canvas.height);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.beginPath();
+        let camX1 = this.camera.x * 0.1;
+        for (let i = 0; i < 10; i++) {
+            let x = (i * 300 - camX1) % 1500;
+            if (x < -300) x += 1500;
+            ctx.moveTo(x, 400);
+            ctx.lineTo(x + 150, 200);
+            ctx.lineTo(x + 300, 400);
+        }
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        let camX2 = this.camera.x * 0.3;
+        for (let i = 0; i < 10; i++) {
+            let x = (i * 250 - camX2) % 1000;
+            if (x < -250) x += 1000;
+            ctx.fillRect(x, 350, 50, 200);
+            ctx.beginPath();
+            ctx.arc(x + 25, 350, 60, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        ctx.translate(-this.camera.x, -this.camera.y);
+
+        for (let p of this.platforms) p.draw(ctx, theme);
+        for (let h of this.hazards) h.draw(ctx);
+        for (let pu of this.powerups) pu.draw(ctx);
+        for (let m of this.memes) m.draw(ctx);
+        
+        this.player.draw(ctx);
+        for (let p of this.particles) p.draw(ctx);
+
+        ctx.restore();
+
+        if (this.player.stage >= 4) {
+            ctx.fillStyle = `rgba(255, 0, 255, ${0.1 + Math.sin(Date.now()*0.01)*0.05})`;
+            ctx.fillRect(0, 0, CONFIG.canvas.width, CONFIG.canvas.height);
+        }
+        if (this.player.stage === 5) {
+             ctx.fillStyle = `rgba(0, 255, 255, ${0.1 + Math.cos(Date.now()*0.02)*0.05})`;
+             ctx.fillRect(0, 0, CONFIG.canvas.width, CONFIG.canvas.height);
+             if (Math.random() < 0.1) {
+                 ctx.fillStyle = '#fff';
+                 ctx.fillRect(0, Math.random()*CONFIG.canvas.height, CONFIG.canvas.width, 2);
+             }
+        }
+    }
+
+    loop(t) {
+        let dt = (t - this.lastTime) / 1000;
+        if (dt > 0.1) dt = 0.1;
+        this.lastTime = t;
+
+        this.update(dt);
+        this.draw();
+
+        requestAnimationFrame((t) => this.loop(t));
+    }
+}
+
+// --- INITIALIZATION ---
+const assetStorage = new AssetStorage();
+const audio = new AudioManager();
+const input = new InputManager();
+const memeManager = new MemeManager();
+const characterManager = new CharacterManager();
+const ui = new UIManager();
+const game = new Game();
+
+</script>
+</body>
+</html>
